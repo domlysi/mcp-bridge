@@ -1,0 +1,19 @@
+{
+    "mcpServers": [
+        {
+            "name": "sequential-thinking",
+            "transport": "stdio",
+            "command": "npx -y @modelcontextprotocol/server-sequential-thinking",
+            "port": 9000
+        },
+        {
+            "name": "tavily-mcp",
+            "command": "npx -y tavily-mcp@latest",
+            "transport": "stdio",
+            "env": {
+                "TAVILY_API_KEY": "YOUR_TAVILY_API_KEY_HERE"
+            },
+            "port": 9001
+        }
+    ]
+}

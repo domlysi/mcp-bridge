@@ -1,0 +1,85 @@
+networks:
+  mcpnet:
+    driver: bridge
+
+volumes:
+  pgdata:
+
+services:
+  gateway:
+    image: ghcr.io/ibm/mcp-context-forge:0.7.0
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4444}:4444"
+    networks: [mcpnet]
+    environment:
+      - HOST=${HOST:-0.0.0.0}
+      - PORT=${PORT:-4444}
+      - DATABASE_URL=${DATABASE_URL}
+      - CACHE_TYPE=${CACHE_TYPE:-redis}
+      - REDIS_URL=${REDIS_URL}
+      - JWT_ALGORITHM=${JWT_ALGORITHM:-HS256}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - JWT_AUDIENCE=${JWT_AUDIENCE:-mcpgateway-api}
+      - JWT_ISSUER=${JWT_ISSUER:-mcpgateway}
+      - EMAIL_AUTH_ENABLED=${EMAIL_AUTH_ENABLED:-true}
+      - PLATFORM_ADMIN_EMAIL=${PLATFORM_ADMIN_EMAIL}
+      - PLATFORM_ADMIN_PASSWORD=${PLATFORM_ADMIN_PASSWORD}
+      - REQUIRE_TOKEN_EXPIRATION=${REQUIRE_TOKEN_EXPIRATION:-false}
+      - MCPGATEWAY_UI_ENABLED=${MCPGATEWAY_UI_ENABLED:-true}
+      - MCPGATEWAY_ADMIN_API_ENABLED=${MCPGATEWAY_ADMIN_API_ENABLED:-true}
+      - ENVIRONMENT=${ENVIRONMENT:-development}
+      - SECURITY_HEADERS_ENABLED=${SECURITY_HEADERS_ENABLED:-true}
+      - CORS_ALLOW_CREDENTIALS=${CORS_ALLOW_CREDENTIALS:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; import json; resp = urllib.request.urlopen('http://localhost:4444/health', timeout=5); data = json.loads(resp.read()); exit(0 if data.get('status') == 'healthy' else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  postgres:
+    image: postgres:17
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB:-mcp}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [mcpnet]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    networks: [mcpnet]
+
+  mcp-bridges:
+    build:
+      context: .
+      dockerfile: ./Dockerfile.bridge
+    container_name: mcp-bridges
+    depends_on:
+      gateway:
+        condition: service_healthy
+    environment:
+      MCPGATEWAY_BEARER_TOKEN: ${MCPGATEWAY_BEARER_TOKEN}
+      GATEWAY_URL: ${GATEWAY_URL:-http://gateway:4444}
+    volumes:
+      - ./mcp.json:/app/mcp.json:ro
+    expose:
+      - "9000-9100"
+    networks: [mcpnet]

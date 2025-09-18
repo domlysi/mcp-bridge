@@ -1,0 +1,40 @@
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Sensitive configuration files
+mcp.json
+
+# Certificate and key files
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+
+# Secrets directory
+secrets/
+
+# Backup files
+*.bak
+*.backup
+*.orig
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker volumes and data
+docker-volumes/
+data/
+
+# Logs
+*.log
+logs/
